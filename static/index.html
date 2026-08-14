@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>更好的文本输出 - N.E.K.O</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Microsoft YaHei', 'SimHei', 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            padding: 20px;
+            background: linear-gradient(135deg, #fdf2f8 0%, #fce7f3 25%, #e0e7ff 50%, #dbeafe 75%, #f0fdf4 100%);
+            background-attachment: fixed;
+            color: #4a5568;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        .card {
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 6px 24px rgba(199, 146, 234, 0.1);
+        }
+
+        .header {
+            text-align: center;
+            padding: 30px 20px;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, rgba(244, 114, 182, 0.12), rgba(192, 132, 252, 0.12), rgba(147, 197, 253, 0.12));
+        }
+
+        .header h1 { font-size: 1.8rem; font-weight: 600; color: #3b3657; margin-bottom: 8px; }
+        .header p { color: #8a86a0; font-size: 0.9rem; }
+
+        .section-title { font-size: 1rem; font-weight: 600; color: #3b3657; margin-bottom: 14px; }
+
+        .status-message {
+            padding: 11px 14px;
+            border-radius: 12px;
+            margin-bottom: 14px;
+            font-size: 0.88rem;
+        }
+        .status-message.success { background: rgba(52, 169, 140, 0.12); color: #1f7a63; }
+        .status-message.error { background: rgba(176, 80, 74, 0.12); color: #8c3a35; }
+        .status-message.info { background: rgba(90, 100, 160, 0.12); color: #3b4a7d; }
+        .status-message.warning { background: rgba(201, 138, 45, 0.14); color: #8a5a17; }
+
+        .form-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .form-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; color: #3b3657; }
+        .form-hint { font-size: 0.78rem; color: #8a86a0; }
+
+        input[type="checkbox"] { accent-color: #7c5cd6; width: 16px; height: 16px; }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+        .stat-card { background: rgba(240, 238, 248, 0.6); border-radius: 12px; padding: 13px 10px; text-align: center; }
+        .stat-value { font-size: 1.4rem; font-weight: 600; color: #3b3657; }
+        .stat-label { font-size: 0.75rem; color: #8a86a0; margin-top: 3px; }
+
+        .status-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; margin-bottom: 8px; font-size: 0.88rem; background: rgba(240, 238, 248, 0.6); }
+        .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .dot.on { background: #34a98c; }
+        .dot.off { background: #a8a4b8; }
+        .dot.warn { background: #c98a2d; }
+
+        .note { font-size: 0.82rem; color: #6a6580; line-height: 1.7; background: rgba(240, 238, 248, 0.5); border-radius: 12px; padding: 13px 15px; }
+
+        @media (max-width: 700px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>更好的文本输出</h1>
+        <p>约定注入 · 显示层加工（经页岩核心）</p>
+    </div>
+
+    <div id="statusMessage" class="status-message info">正在加载...</div>
+
+    <!-- 裁剪开关 -->
+    <div class="card">
+        <h3 class="section-title">显示加工</h3>
+        <div class="form-row">
+            <label>
+                <input type="checkbox" id="stripActionToggle"> 裁剪动作标记
+            </label>
+            <span class="form-hint">开：动作（…）不显示 · 关：保留动作</span>
+        </div>
+        <div class="form-row">
+            <label>
+                <input type="checkbox" id="stripThoughtToggle"> 裁剪心理标记
+            </label>
+            <span class="form-hint">开：心理「…」不显示 · 关：保留心理活动</span>
+        </div>
+        <div class="form-row">
+            <label>
+                <input type="checkbox" id="stripToneToggle"> 裁剪语气标记
+            </label>
+            <span class="form-hint">开：语气【…】不显示 · 关：保留语气指示</span>
+        </div>
+        <div class="status-row">
+            <span class="dot off" id="coreDot"></span>
+            <span id="coreText">查询页岩核心注册状态...</span>
+        </div>
+        <div class="note" style="margin-top:12px;">
+            显示层加工由「页岩核心」插件的中继执行：本插件注册的规则（动作/心理/语气剥离 + 空白防护）
+            按页岩核心处理器列表的顺序生效。页岩核心未启用时，本插件仅负责约定注入。
+        </div>
+    </div>
+
+    <!-- 运行状态 -->
+    <div class="card">
+        <h3 class="section-title">运行状态</h3>
+        <div class="stats-grid">
+            <div class="stat-card"><div class="stat-value" id="statObserved">0</div><div class="stat-label">观察消息</div></div>
+            <div class="stat-card"><div class="stat-value" id="statMarked">0</div><div class="stat-label">含标记回复</div></div>
+            <div class="stat-card"><div class="stat-value" id="statInjections">0</div><div class="stat-label">注入次数</div></div>
+            <div class="stat-card"><div class="stat-value" id="statStrips">0</div><div class="stat-label">剥离调用</div></div>
+        </div>
+        <p style="font-size:0.78rem; color:#8a86a0;" id="statusMeta"></p>
+    </div>
+
+    <p style="font-size:0.7rem; color:#8a86a0; text-align:center; margin-top:16px;">
+        提示：LLM 有时会不遵循输出规范（标记符号用错/漏用），插件作者在和LLM的搏斗中倒下了；
+    </p>
+</div>
+
+<script>
+    const PLUGIN_ID = 'Better_TXT_Output';
+    const RUNS_URL = '/runs';
+
+    function showMessage(text, type = 'info') {
+        const msg = document.getElementById('statusMessage');
+        msg.textContent = text;
+        msg.className = 'status-message ' + type;
+    }
+
+    async function callPlugin(entry, args = {}) {
+        const createResp = await fetch(RUNS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plugin_id: PLUGIN_ID, entry_id: entry, args: args })
+        });
+        if (!createResp.ok) {
+            const text = await createResp.text();
+            throw new Error('创建任务失败 HTTP ' + createResp.status + ': ' + text);
+        }
+        const runData = await createResp.json();
+        const runId = runData.run_id || runData.id;
+        if (!runId) throw new Error('未获取到 run_id');
+
+        const deadline = Date.now() + 30000;
+        while (Date.now() < deadline) {
+            await new Promise(r => setTimeout(r, 300));
+            const pollResp = await fetch(RUNS_URL + '/' + runId);
+            if (!pollResp.ok) continue;
+            const runRecord = await pollResp.json();
+            const status = runRecord.status;
+            if (status === 'succeeded') {
+                const exportResp = await fetch(RUNS_URL + '/' + runId + '/export');
+                if (!exportResp.ok) return {};
+                const exportData = await exportResp.json();
+                const items = exportData.items || [];
+                const resultItem = items.find(i => i.type === 'json' && i.json) || items[0];
+                if (!resultItem) return {};
+                const pluginResponse = resultItem.json || {};
+                if (pluginResponse.success === false || pluginResponse.error) {
+                    throw new Error(getPluginErrorMessage(pluginResponse));
+                }
+                return pluginResponse.data || {};
+            } else if (status === 'failed' || status === 'canceled' || status === 'timeout') {
+                const err = runRecord.error?.message || runRecord.message || status;
+                throw new Error('插件执行失败: ' + err);
+            }
+        }
+        throw new Error('插件调用超时');
+    }
+
+    function getPluginErrorMessage(pluginResponse) {
+        const error = pluginResponse.error;
+        if (typeof error === 'string') return error;
+        if (error?.message) return error.message;
+        if (pluginResponse.message) return pluginResponse.message;
+        return '插件调用失败';
+    }
+
+    async function toggleStrip(kind) {
+        const idMap = { action: 'stripActionToggle', thought: 'stripThoughtToggle', tone: 'stripToneToggle' };
+        const toggle = document.getElementById(idMap[kind]);
+        const enabled = toggle.checked;
+        const args = {};
+        args[kind] = enabled;
+        try {
+            const data = await callPlugin('set_strip', args);
+            renderCoreState(data);
+            const labelMap = { action: '动作', thought: '心理', tone: '语气' };
+            showMessage(enabled
+                ? '已开启' + labelMap[kind] + '裁剪：' + labelMap[kind] + '标记将不显示'
+                : '已关闭' + labelMap[kind] + '裁剪：' + labelMap[kind] + '标记将保留在界面上', 'success');
+        } catch (err) {
+            toggle.checked = !enabled;
+            showMessage('设置失败: ' + err.message, 'error');
+        }
+    }
+
+    function renderCoreState(data) {
+        const toggles = {
+            stripActionToggle: data.strip_action,
+            stripThoughtToggle: data.strip_thought,
+            stripToneToggle: data.strip_tone,
+        };
+        for (const [id, val] of Object.entries(toggles)) {
+            const el = document.getElementById(id);
+            if (el && typeof val === 'boolean') {
+                el.checked = val;
+            }
+        }
+        const dot = document.getElementById('coreDot');
+        const text = document.getElementById('coreText');
+        if (data.registered_to_core) {
+            dot.className = 'dot on';
+            text.textContent = '已注册到页岩核心：剥离规则生效中（需页岩核心中继运行）';
+        } else {
+            dot.className = 'dot warn';
+            text.textContent = '尚未注册到页岩核心：规则将在页岩核心可用后自动补注册';
+        }
+    }
+
+    async function loadStatus() {
+        try {
+            const data = await callPlugin('get_status', {});
+            const stats = data.stats || {};
+            document.getElementById('statObserved').textContent = stats.observed_messages ?? 0;
+            document.getElementById('statMarked').textContent = stats.marked_replies ?? 0;
+            document.getElementById('statInjections').textContent = stats.injections ?? 0;
+            document.getElementById('statStrips').textContent = stats.strips ?? 0;
+            const meta = [];
+            if (data.started_at) meta.push('启动于 ' + new Date(data.started_at * 1000).toLocaleString());
+            if (data.injected_at) meta.push('上次注入 ' + new Date(data.injected_at * 1000).toLocaleString());
+            else meta.push('尚未注入约定');
+            document.getElementById('statusMeta').textContent = meta.join(' · ');
+            renderCoreState(data);
+        } catch (err) {
+            console.warn('loadStatus failed:', err);
+        }
+    }
+
+    document.getElementById('stripActionToggle').addEventListener('change', () => toggleStrip('action'));
+    document.getElementById('stripThoughtToggle').addEventListener('change', () => toggleStrip('thought'));
+    document.getElementById('stripToneToggle').addEventListener('change', () => toggleStrip('tone'));
+
+    (async function init() {
+        await loadStatus();
+        showMessage('更好的文本输出已就绪', 'success');
+    })();
+</script>
+</body>
+</html>
