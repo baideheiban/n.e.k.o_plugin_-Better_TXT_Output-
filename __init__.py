@@ -33,7 +33,7 @@ from plugin.sdk.plugin import (
 )
 
 # 页岩核心插件 ID（加工层宿主）
-CORE_LIB_PLUGIN_ID = "Shale_Core_Lib"
+CORE_LIB_PLUGIN_ID = "shale_core_lib"
 
 # 自动重注入防抖：仅阻止同一瞬间的连发注入
 MIN_REINJECT_SECONDS = 8
@@ -282,7 +282,7 @@ class BetterTxtOutputPlugin(NekoPluginBase):
             result = await self.plugins.call_entry(
                 f"{CORE_LIB_PLUGIN_ID}:register_processor",
                 {
-                    "plugin_id": "Better_TXT_Output",
+                    "plugin_id": "better_txt_output",
                     "name": "更好的文本输出",
                     "strip_rules": self._build_rules(),
                     "blank_guard": True,
@@ -314,7 +314,7 @@ class BetterTxtOutputPlugin(NekoPluginBase):
                 CORE_LIB_PLUGIN_ID,
                 "register_processor",
                 {
-                    "plugin_id": "Better_TXT_Output",
+                    "plugin_id": "better_txt_output",
                     "name": "更好的文本输出",
                     "strip_rules": self._build_rules(),
                     "blank_guard": True,
@@ -338,7 +338,7 @@ class BetterTxtOutputPlugin(NekoPluginBase):
             )
             processors = data.get("processors") if isinstance(data, dict) else None
             if any(
-                isinstance(p, dict) and p.get("plugin_id") == "Better_TXT_Output"
+                isinstance(p, dict) and                 p.get("plugin_id") == "better_txt_output"
                 for p in (processors or [])
             ):
                 if not self._registered_to_core:
@@ -353,35 +353,12 @@ class BetterTxtOutputPlugin(NekoPluginBase):
         try:
             await self.plugins.call_entry(
                 f"{CORE_LIB_PLUGIN_ID}:unregister_processor",
-                {"plugin_id": "Better_TXT_Output"},
+                {"plugin_id": "better_txt_output"},
             )
         except Exception:
             pass
 
     # ---- 生命周期 ----
-
-    async def _wait_core_ready(self, timeout: float = 15.0) -> bool:
-        """阻塞等待页岩核心就绪（存在且中继运行），超时返回 False。
-
-        低频轮询避免对未就绪目标的高频失败调用破坏跨插件路由。
-        """
-        deadline = time.time() + timeout
-        interval = 1.0
-        while time.time() < deadline:
-            try:
-                exists = await self.plugins.exists(CORE_LIB_PLUGIN_ID)
-                if isinstance(exists, Ok) and exists.value:
-                    result = await self.plugins.call_entry(
-                        f"{CORE_LIB_PLUGIN_ID}:status"
-                    )
-                    if isinstance(result, Ok):
-                        payload = result.value
-                        if isinstance(payload, dict) and payload.get("relay_running"):
-                            return True
-            except Exception:
-                pass
-            await asyncio.sleep(interval)
-        return False
 
     @lifecycle(id="startup")
     async def on_startup(self, **_):
@@ -391,14 +368,11 @@ class BetterTxtOutputPlugin(NekoPluginBase):
         # 启动时无条件注入一次：read 消息不可见且幂等
         await self._inject_conventions(force=True)
 
-        # 阻塞等待页岩核心就绪后再注册（前置依赖启动完成）
-        ready = await self._wait_core_ready(timeout=15.0)
-        if ready:
-            self.logger.info("页岩核心已就绪，立即注册处理器")
-            await self._register_to_core()
-        else:
-            self.logger.info("页岩核心未就绪，交给 register_retry 定时器兜底")
-            await self._register_to_core()
+        # 立即注册（不阻塞等待页岩核心）：注册本身幂等、带 HTTP 兜底，
+        # 核心未就绪时由 register_retry 定时器补注册。
+        # 页岩核心启动时不再恢复旧快照规则，管道规则只来自实时注册，
+        # 尽早注册可消除"启动初期按旧规则裁剪"的窗口期。
+        asyncio.get_running_loop().create_task(self._register_to_core())
 
         self.report_status({
             "status": "ready",
@@ -421,13 +395,15 @@ class BetterTxtOutputPlugin(NekoPluginBase):
         return Ok({"handled": True})
 
     @plugin_entry(id="on_core_ready", name="页岩核心就绪通知",
-                  description="由页岩核心在中继就绪后调用：收到即立即注册处理器")
+                  description="由页岩核心在中继就绪后调用：收到即注册处理器（幂等）")
     async def on_core_ready(self, core_ready: bool = True, **_):
         if not core_ready:
             return Ok({"ok": True, "registered": self._registered_to_core})
-        if not self._registered_to_core:
-            self.logger.info("收到页岩核心就绪通知，立即注册")
-            await self._register_to_core()
+        # 每次收到就绪通知都重新注册（幂等），不能按 _registered_to_core 短路：
+        # 页岩核心进程崩溃/重启后其管道为空（已不再恢复旧快照），
+        # 若此处被短路，规则会永久丢失直到本插件进程也重启。
+        self.logger.info("收到页岩核心就绪通知，重新注册处理器")
+        await self._register_to_core()
         return Ok({"ok": True, "registered": self._registered_to_core})
 
     # ---- 消息观察 ----

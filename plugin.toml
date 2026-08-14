@@ -1,5 +1,5 @@
 [plugin]
-id = "Better_TXT_Output"
+id = "better_txt_output"
 name = "更好的文本输出"
 description = "让角色用特定符号标记动作、心理活动与语气；显示层通过本地代理自动剥离标记，语音层由官方 TTS 自动静音括号内容，记忆层保留原始标记文本供后续分析。"
 short_description = "RP 动作/心理/语气标记与显示剥离"
@@ -9,7 +9,7 @@ keywords = [
 ]
 version = "0.1.2"
 type = "plugin"
-entry = "plugin.plugins.Better_TXT_Output:BetterTxtOutputPlugin"
+entry = "plugin.plugins.better_txt_output:BetterTxtOutputPlugin"
 
 [plugin.author]
 name = "N.E.K.O User"
